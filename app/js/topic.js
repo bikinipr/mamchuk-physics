@@ -11,7 +11,7 @@ const get=async name=>{
  return resp.json();
 };
 const state=p=>!p?'Не начато':p.next<=Date.now()?'Пора повторить':!p.done?'В процессе':'Повторено · '+date(p.done);
-const linksNav=h`<div class="tl-nav"><a href="#/theory">Все темы</a><a href="#/theory/gallery">Иллюстрации</a><a href="#/theory/sim">Песочница</a></div>`;
+const linksNav=h`<div class="tl-nav"><a href="#/theory">Все темы</a><a href="#/theory/gallery">Шпаргалки</a><a href="#/theory/sim">Песочница</a></div>`;
 const topicURL=(slug,tab='notes')=>'#/theory/topic/'+slug+'/'+tab;
 export function isLesson(name,params,ctx){
  if(!['student','tutor'].includes(ctx.me.role))return false;
@@ -68,7 +68,12 @@ export async function lesson(view,params,ctx){
  const advanced=l=>t.n===6&&['Гармоническое колебание','Энергия колебаний'].includes(l.t);
  const law=l=>h`<section class="card"><strong>${l.t}</strong><div class="tl-formula">${fmt('$'+l.tex+'$')}</div>${fmt(l.d||'')}</section>`;
  const bullets=arr=>h`<ul>${arr.map(v=>h`<li>${fmt(v)}</li>`)}</ul>`;
- if(tab==='tasks')return show(h`<section class="card"><h2>Задачи по теме</h2><p>Подборка пока не опубликована.</p><a href="#/trainer">Открыть каталог →</a></section>`);
+ if(tab==='tasks'){
+  const tasks=tutor?(await api.select('mc11_teacher',{eq:{slug:t.slug}}))[0]?.problems:t.practice;
+  return show(h`${(tasks||[]).map((task,i)=>h`<section class="card"><small>№${i+1} · ${task.level}</small><p>${fmt(task.q)}</p>
+  ${tutor&&task.a?h`<details><summary>Решение</summary><p>${fmt(task.a)}</p></details>`:''}</section>`)}
+  <div class="tl-nav"><a href="#/trainer">Банк задач →</a>${advance('check','Самопроверка')}</div>`);
+ }
  if(tab==='cards'){
   if(!t.defs.length)return show(h`<section class="card">Карточек пока нет. ${advance('notes','К конспекту')}</section>`);
   if(!Number.isInteger(p.i)||p.i<0||p.i>=t.defs.length)p.i=0;

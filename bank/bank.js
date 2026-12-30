@@ -68,6 +68,9 @@ export function physicsBank(view,[exam,id],ctx){
   return;
  }
  const intro=h`<section class="summary166"><small>ФИЗИКА · ${exams[code]} 2027</small><h1>${heading}</h1>
+ <div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">
+ ${ctx?h`<a href="#/collections">Задачи по темам курса →</a>`:''}
+ ${code==='oge'?h`<a target="_blank" rel="noopener" href="https://mamchuck.ru/oge/fizika/${selected?selected+'/':''}">Тренажёр ОГЭ на mamchuck.ru ↗</a>`:''}</div>
  ${pool.length?h`<p>Решено ${solved} из ${pool.length}</p><progress aria-label="Решено задач" value="${solved}" max="${pool.length}"></progress>`:''}</section>`;
  if(!pool.length){
    frame(h`${intro}<section class="empty168"><h2>Задач пока нет</h2><p>Выбери номер с ненулевым счётчиком или открой все задания.</p><a href="${url(code)}">Все задания ${exams[code]} →</a></section>`);

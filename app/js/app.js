@@ -1,5 +1,6 @@
-import {physicsBank} from '../../bank/bank.js?v=168';
-import {lesson,isLesson} from './topic.js?v=164';
+import {media,collections} from './media.js?v=172';
+import {physicsBank} from '../../bank/bank.js?v=172';
+import {lesson,isLesson} from './topic.js?v=172';
 import {directory} from './catalog.js';
 import { CONFIG, TUTOR } from './config.js?v=169';
 import { h, mount, $, $$, I, toast, modal, spinner, authorBar, pageHero, getTheme, setTheme, isDark } from './ui.js?v=202611091430';
@@ -292,10 +293,12 @@ export async function route() {
   const drillBank = name==='trainer' && (!params[0] || ['oge','ege'].includes(params[0]));
   const inBank = drillBank || name==='trainer' && (params[0]==='numbers'||/^\d/.test(params[0]));
   if(inBank && params[0]==='numbers')params.shift();
-  const fn = catalogs && drillBank ? physicsBank : isLesson(name,params,ctx) ? lesson : catalogs && (name==='program'||inBank) ? directory : routes[name] || routes[''];
+  const gallery=catalogs && name==='theory' && params[0]==='gallery';
+  const archive=isTutor() && name==='archive';
+  const fn = catalogs&&name==='collections' ? collections : gallery||archive ? media : catalogs && drillBank ? physicsBank : isLesson(name,params,ctx) ? lesson : catalogs && (name==='program'||inBank) ? directory : routes[name] || routes[''];
   const studentMode = ctx.me.role==='student';
   const section = {hw:'homework',lessons:'',theory:'videos',cards:'videos',materials:'videos',mock:'trainer',razminka:'trainer'};
-  const navName = catalogs && name==="program" ? (isTutor()?"courses":"videos") : studentMode && Object.hasOwn(section,name) ? section[name] : routes[name] ? ({ student: 'students', hw: 'homework' }[name] ?? name) : '';
+  const navName = archive||name==='collections'?'trainer':catalogs && name==="program" ? (isTutor()?"courses":"videos") : studentMode && Object.hasOwn(section,name) ? section[name] : routes[name] ? ({ student: 'students', hw: 'homework' }[name] ?? name) : '';
   $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === navName));
   // Каждый переход рисует в свой контейнер: запоздавший ответ прошлого раздела попадёт в отключённый
   // контейнер и не перерисует уже открытый раздел (гонка при быстром переключении).
@@ -307,7 +310,7 @@ export async function route() {
     const tabs = studentMode && navName==='trainer' ? [['trainer','Каталог'],['trainer/practice','Практика'],['razminka','Тренировка'],['trainer/review','Повторение'],['mock','Пробники']] :
       studentMode && navName==='videos' ? [['videos','Уроки'],['theory','Теория'],['program','Программа'],['materials','Материалы']] :
       isTutor() && navName==='courses' ? [['courses','Управление'],['program','Программа'],['courses/editor','Темы курса']] :
-      isTutor() && navName==='trainer' ? [['trainer','Каталог'],['trainer/bank','Задания и варианты']] : null;
+      isTutor() && navName==='trainer' ? [['trainer','Каталог'],['archive','На проверку'],['trainer/bank','Задания и варианты']] : null;
     if(tabs){
       const current=name==='courses'&&params[0]==='editor'?'courses/editor':name==='trainer' && params[0]==='review'?'trainer/review':name==='trainer'&&!inBank?(isTutor()?'trainer/bank':'trainer/practice'):name==='cards'?'theory':name;
       mount(box,h`<nav class="mc-tabs">${tabs.map(([path,label])=>h`<a class="${path===current?'selected':''}" href="#/${path}">${label}</a>`)}</nav><div class="mc-body"></div>`);
