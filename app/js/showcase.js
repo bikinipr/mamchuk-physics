@@ -6,20 +6,21 @@ const cache='mc15-rates';
 function read(){
  try{return JSON.parse(localStorage.getItem(cache))||{}}catch{return {}}
 }
-export function pricesPanel(view,ctx,refresh){
+export function pricesPanel(view,ctx,saved,refresh){
  if(ctx.me?.role!=='tutor')return;
- const panel=view.querySelector('[data-rates]'), saved=read();
+ const panel=view.querySelector('[data-rates]');
  mount(panel,h`<details open><summary>Тарифы по физике</summary>
  <form><div class="priceFields">${exams.map((e,i)=>h`<fieldset><legend>${e}</legend>${modes.map((m,j)=>{
  const k='p'+i+j;
  return h`<label>${m}<span><input type="number" step="1" min="1" max="999999" inputmode="numeric" name="${k}" value="${saved[k]}" placeholder="${defaults[j]}" aria-label="${e} · ${m}, ₽"> ₽/мес.</span></label>`
- })}</fieldset>`)}</div><p class="muted">Укажите цену в рублях за ученика. Пустое поле возвращает исходную цену. Изменения видны только в этом браузере.</p><button class="btn btn-primary">Сохранить цены</button></form></details>`);
+ })}</fieldset>`)}</div><p class="muted">Укажите цену в рублях за ученика. Пустое поле возвращает исходную цену. Цены публикуются на сайте.</p><button class="btn btn-primary">Сохранить цены</button></form></details>`);
  const form=panel.querySelector('form');
- form.onsubmit=e=>{
+ form.onsubmit=async e=>{
  e.preventDefault();if(ctx.me?.role!=='tutor')return;
- try{localStorage.setItem(cache,JSON.stringify(Object.fromEntries(new FormData(form))))}
+ const payload=Object.fromEntries(new FormData(form));
+ try{await ctx.api.courseSave('landing_settings',{id:'rates',payload},'id')}
  catch{return refresh(false)}
- refresh(true)
+ refresh(true,payload)
  };
 }
 function price(d,i,j){
@@ -53,7 +54,7 @@ export function work(root){
  </div></div><div class="wins13">${['Первый импульс','Набор скорости','Замкнутая цепь'].map((title,j)=>h`<div class="${n>j?'won':''}"><b>${n>j?'✓':'○'}　${title}</b><small>${n>j?'Получено':'Реши '+(j+1)+(j?' задачи':' задачу')}</small></div>`)}</div>`);
  box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{i=+b.dataset.q;draw()});
  const form=box.querySelector('form');
- if(form)form.onsubmit=e=>{
+ if(form)form.onsubmit=async e=>{
  e.preventDefault();const v=form.querySelector('input').value.trim().replace(',','.');
  if(!/^\d+(\.\d+)?$/.test(v)){box.querySelector('[role=status]').textContent='Введи число без единиц измерения.';return}
  if(+v===t[3]){done.add(i);draw()}else{miss.add(i);draw('Попробуй ещё раз. '+t[4]);box.querySelector('input').focus({preventScroll:true})}

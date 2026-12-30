@@ -1,30 +1,32 @@
-import {pricesPanel} from './showcase.js?v=150';
+import {pricesPanel} from './showcase.js?v=171';
 import {h,mount,toast} from './ui.js?v=202611091430';
-import {fields,values,read,save,apply} from '../../mc16/content.js';
+import {fields,values,apply} from '../../mc16/content.js?v=171';
 
 export async function studio(view,params,ctx){
- if(ctx.me.role!=='tutor'||!ctx.api.demo)return;
+ if(ctx.me.role!=='tutor')return;
  mount(view,h`<p role="status">Загружаем главную страницу…</p>`);
  try{
-  const res=await fetch('/',{cache:'no-store'});
+  const res=await fetch('../',{cache:'no-store'});
   if(!res.ok)throw Error();
   const page=new DOMParser().parseFromString(await res.text(),'text/html');
   const base=values(page);
   const [score,total]=page.querySelector('.l-preview-score b').textContent.match(/\d+/g);
   Object.assign(base,{score,total});
-  const data={...base,...read()};
+  const rows=await ctx.api.select('landing_settings');
+  const current=Object.fromEntries(rows.map(row=>[row.id,row.payload]));
+  const data={...base,...current.copy};
   // The actual landing document is the only preview template.
   page.querySelectorAll('script:not([src]),script[src*="content.js"],script[src*="metrika.js"]').forEach(n=>n.remove());
   for(const el of page.querySelectorAll('[src],[href]')){
     const name=el.hasAttribute('src')?'src':'href',path=el.getAttribute(name);
-    if(!path.startsWith('#'))el.setAttribute(name,new URL(path,location.origin+'/').href);
+    if(!path.startsWith('#'))el.setAttribute(name,new URL(path,res.url).href);
     if(el.tagName==='A'&&!path.startsWith('#')){el.target='_blank';el.rel='noopener'}
   }
   if(document.documentElement.dataset.theme)page.documentElement.dataset.theme=document.documentElement.dataset.theme;
   if(!view.isConnected)return;
   mount(view,h`<div class="studio167">
-   <div class="heading167"><h1>Лендинг</h1><a class="btn btn-soft" href="/" target="_blank" rel="noopener">Открыть сайт ↗</a></div>
-   <p class="muted">Предпросмотр главной страницы. Сохранённые изменения видны только в этом браузере.</p>
+   <div class="heading167"><h1>Лендинг</h1><a class="btn btn-soft" href="../" target="_blank" rel="noopener">Открыть сайт ↗</a></div>
+   <p class="muted">Предпросмотр главной страницы. После сохранения изменения появятся на сайте.</p>
    <div class="bar167"><div>${[[1280,'Компьютер'],[390,'Телефон']].map(([n,label])=>h`<button class="btn btn-soft" data-width="${n}">${label}</button>`)}</div>
    <select aria-label="Раздел предпросмотра">${[['.l-hero','Первый экран'],['#bank','Банк задач'],['#how','Как проходит'],['#platform','Платформа'],['#about','Преподаватель'],['#price','Тарифы'],['#faq','Вопросы']].map(([sel,label])=>h`<option value="${sel}">${label}</option>`)}</select></div>
    <div class="layout167"><aside>
@@ -68,17 +70,17 @@ export async function studio(view,params,ctx){
    const name=e.target.name;
    if(name)jump(['teacher','bio','method'].includes(name)?'#about':['format','price'].includes(name)?'#price':'.l-hero');
   };
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
    e.preventDefault();
    const draft=update();
    if(!form.reportValidity()||Object.values(draft).some(v=>!v.trim()))return toast('Заполните все поля','error');
-   try{save(Object.fromEntries(Object.entries(draft).filter(([k,v])=>v!==base[k])));toast('Сохранено в этом браузере')}
-   catch{toast('Браузер блокирует сохранение','error')}
+   try{await ctx.api.courseSave('landing_settings',{id:'copy',payload:draft},'id');toast('Изменения опубликованы')}
+   catch{toast('Не удалось сохранить изменения','error')}
   };
   view.querySelector('[data-reset]').onclick=()=>{for(const k in base)form.elements[k].value=base[k];update();jump('.l-hero')};
-  pricesPanel(view,ctx,ok=>{
-   if(ok){frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('rates167'));if(!doc?.querySelector('dialog[open]'))jump('#price')}
-   toast(ok?'Цены сохранены в этом браузере':'Не удалось сохранить цены',ok?'success':'error');
+  pricesPanel(view,ctx,current.rates||{},(ok,rates)=>{
+   if(ok){current.rates=rates;frame.contentWindow.mcRates=rates;frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('rates167'));if(!doc?.querySelector('dialog[open]'))jump('#price')}
+   toast(ok?'Цены опубликованы':'Не удалось сохранить цены',ok?'success':'error');
   });
   const prices=view.querySelector('[data-rates]');
   prices.querySelector('details').open=false;
@@ -86,6 +88,8 @@ export async function studio(view,params,ctx){
   prices.onfocusin=()=>{if(!doc?.querySelector('dialog[open]'))jump('#price')};
   frame.onload=()=>{
    doc=frame.contentDocument;
+   frame.contentWindow.mcRates=current.rates||{};
+   frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('rates167'));
    if(!doc?.querySelector('.l-hero-text'))return;
    const rgb=frame.contentWindow.getComputedStyle(doc.querySelector('.l-hero-text .l-accent')).color.match(/\d+/g);
    base.color='#'+rgb.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('');
@@ -99,7 +103,7 @@ export async function studio(view,params,ctx){
   fit();
   frame.srcdoc='<!doctype html>'+page.documentElement.outerHTML;
  }catch{
-  mount(view,h`<section class="card">Не удалось загрузить превью. <a href="/" target="_blank" rel="noopener">Открыть главную ↗</a> <button class="btn btn-soft">Повторить</button></section>`);
+  mount(view,h`<section class="card">Не удалось загрузить превью. <a href="../" target="_blank" rel="noopener">Открыть главную ↗</a> <button class="btn btn-soft">Повторить</button></section>`);
   view.querySelector('button').onclick=()=>studio(view,params,ctx);
  }
 }

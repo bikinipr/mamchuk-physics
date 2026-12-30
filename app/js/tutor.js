@@ -19,7 +19,7 @@ import { theoryPage } from './theory.js?v=202611091430';
 import { leadsPage } from './leads.js?v=202611091430';
 
 import {courseAdmin} from './courses.js?v=40';
-import {studio} from './landing.js?v=167';
+import {studio} from './landing.js?v=171';
 import {groups} from './groups.js';
 export const tutorNav = [
 
@@ -668,7 +668,7 @@ async function studentPage(view, [id, tab = ''], ctx) {
           <div class="item-main"><div class="item-title">${m.title}</div>
             <div class="item-meta">${m.subject ? `${m.subject}${m.topic ? ' · ' + m.topic : ''} · ` : ''}${fmtD(m.created_at)}${m.homework_id && H[m.homework_id] ? ` · к заданию «${H[m.homework_id].title}»` : ''}${m.lesson_id ? ' · к уроку' : ''}${m.library_item_id ? ' · из библиотеки' : ''}</div></div>
           <div class="actions">
-            ${m.file_path ? h`<button class="btn btn-ghost btn-sm" data-open="${m.file_path}">Открыть</button>` : h`<a class="btn btn-ghost btn-sm" href="${m.url}" target="_blank" rel="noopener noreferrer">Открыть</a>`}
+            ${!m.file_path && !m.url ? h`<span class="muted small">Файл не перенесён</span>` : m.file_path ? h`<button class="btn btn-ghost btn-sm" data-open="${m.file_path}">Открыть</button>` : h`<a class="btn btn-ghost btn-sm" href="${m.url}" target="_blank" rel="noopener noreferrer">Открыть</a>`}
             <button class="icon-btn" data-mdel="${m.id}" aria-label="Удалить">${I.trash}</button></div></div>`)}</div>` : empty('Материалов пока нет', I.folder)}`);
     const M = byId(mats);
     $('#add', view).addEventListener('click', () => materialForm(ctx, s));

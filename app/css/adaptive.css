@@ -49,3 +49,11 @@
  .mc-matrix th:not(:first-child),.mc-matrix td{width:calc(100cqw - 80px);min-width:calc(100cqw - 80px);scroll-snap-align:start}
  .mc-matrix::before{content:"Листайте темы вбок ↔";display:block;position:sticky;left:0;font-size:12px;color:var(--text-2);padding:6px 0}
 }
+
+#app .tutor .sidebar, #app .tutor .sidebar .nav {
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+#app .tutor .sidebar .nav {min-width:0;min-height:0;overflow-y:auto}
+#app .tutor .sidebar .nav a {min-width:0;white-space:normal;overflow-wrap:anywhere}
+#app .tutor .sidebar::-webkit-scrollbar,#app .tutor .sidebar .nav::-webkit-scrollbar {display:none}

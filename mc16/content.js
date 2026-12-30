@@ -1,4 +1,3 @@
-const key='mamchuck.studio.167';
 export const fields=[
  ['headline','Заголовок','.l-hero-text h1',70],
  ['accent','Выделенная часть','.l-hero-text .l-accent',50],
@@ -18,10 +17,6 @@ export function values(doc){
    return [k,(leading(k)?el.firstChild:el).textContent.trim()];
  }));
 }
-export function read(){
- try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
-}
-export function save(data){localStorage.setItem(key,JSON.stringify(data))}
 export function apply(doc,data){
  for(const [k,,selector,max] of fields){
   if(typeof data[k]!=='string'||data[k].length>max)continue;
@@ -50,9 +45,19 @@ export function apply(doc,data){
  }
 }
 if(document.querySelector('.l-hero-text')){
- const original=values(document);
- const sync=()=>apply(document,{...original,...read()});
+ const {CONFIG}=await import('../app/js/config.js?v=169');
+ async function sync(){
+  try{
+   const res=await fetch(CONFIG.supabaseUrl+'/rest/v1/landing_settings?select=id,payload',{
+    headers:{apikey:CONFIG.supabaseAnonKey},cache:'no-store'
+   });
+   if(!res.ok)throw Error('Landing settings unavailable');
+   const settings=Object.fromEntries((await res.json()).map(row=>[row.id,row.payload]));
+   if(settings.copy)apply(document,settings.copy);
+   window.mcRates=settings.rates||{};
+   dispatchEvent(new Event('rates167'));
+  }catch(error){console.warn(error)}
+ }
  sync();
- addEventListener('storage',e=>{if(e.key===key)sync()});
- addEventListener('pageshow',sync);
+ addEventListener('pageshow',e=>{if(e.persisted)sync()});
 }

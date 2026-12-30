@@ -5,7 +5,7 @@
  const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' ₽';
  function rates(i){
    try {
-     const saved=JSON.parse(localStorage.getItem('mc15-rates'));
+     const saved=window.mcRates||{};
      return defaults.map((v,j)=>{
        const n=Number(saved['p'+(1-i)+j]);
        return Number.isInteger(n)&&n>0&&n<=999999?n:v;

@@ -59,7 +59,7 @@ async function openFile(api, path) {
 function bindFiles(view, api) {
   $$('[data-open]', view).forEach((b) => b.addEventListener('click', () => openFile(api, b.dataset.open)));
 }
-const matLink = (m) => (m.file_path
+const matLink = (m) => !m.file_path && !m.url ? h`<span class="muted">${m.title} · файл не перенесён</span>` : (m.file_path
   ? h`<button class="file-pill" data-open="${m.file_path}">${I.file}<span>${m.title}</span></button>`
   : h`<a class="file-pill" href="${m.url}" target="_blank" rel="noopener noreferrer">${I.link}<span>${m.title}</span></a>`);
 
@@ -281,7 +281,7 @@ async function materials(view, _p, ctx) {
           <div class="list">${rows.filter((m) => (m.topic || '') === t).map((m) => h`
             <div class="item"><span class="item-icon">${m.file_path ? I.file : I.link}</span>
               <div class="item-main"><div class="item-title">${m.title}</div><div class="item-meta">${fmtD(m.created_at)}${m.homework_id ? ' · к домашнему заданию' : m.lesson_id ? ' · к уроку' : ''}</div></div>
-              ${m.file_path ? h`<button class="btn btn-soft btn-sm" data-open="${m.file_path}">Открыть</button>`
+              ${!m.file_path && !m.url ? h`<span class="muted small">Файл не перенесён</span>` : m.file_path ? h`<button class="btn btn-soft btn-sm" data-open="${m.file_path}">Открыть</button>`
     : h`<a class="btn btn-soft btn-sm" href="${m.url}" target="_blank" rel="noopener noreferrer">Открыть</a>`}</div>`)}</div>`)}
       </section>`;
     })}`);
