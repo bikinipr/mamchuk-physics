@@ -1,0 +1,283 @@
+/* Песочница (sim-ui.js): светлая «бумажная» сцена в скруглённой карточке, рядом параметры. Работает и в кабинете, и на открытой странице. */
+.sm { --sm-bg: var(--surface, #fff); --sm-line: var(--line, #dfe5ee); --sm-text: var(--text, #1b2330); --sm-text2: var(--text-2, #5b6b82);
+  container-type: inline-size; --sm-acc: var(--accent, #2563eb); --sm-acc-s: var(--accent-strong, #1d4ed8); --sm-soft: var(--accent-soft, #e6efff); --sm-track: #d9dfe9; color: var(--sm-text); }
+.sm .katex { font-size: 1.04em; }
+.sm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+.sm-main, .sm-side, .sm-card, .sm-fig > * { min-width: 0; }
+.sm-main, .sm-side { display: grid; gap: 16px; }
+.sm-card { background: var(--sm-bg); border: 1px solid var(--sm-line); border-radius: 24px; padding: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 30px rgba(15, 23, 42, .05); }
+.sm-card h3 { margin: 0 0 14px; font-size: 17px; letter-spacing: 0; text-transform: none; color: var(--sm-text); font-weight: 800; }
+
+/* Сцена */
+.sm-fig { padding: 14px 14px 18px; display: grid; gap: 14px; }
+.sm-stagebox { position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #f6f8fb 0%, #e8ecf2 100%); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sm-sbg, .sm-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sm-spr, .sm-vec { position: absolute; left: 0; width: 100%; display: block; pointer-events: none; }
+.sm-blk { position: absolute; left: 0; display: block; will-change: transform; pointer-events: none; }
+.sm-guide { position: absolute; left: 0; width: 0; border-left: 1px dashed #8a97ad; will-change: transform; pointer-events: none; }
+.sm-pos { position: absolute; left: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #d6336c; border: 1.5px solid #fff; will-change: transform; pointer-events: none; }
+.sm-sbg { z-index: 0; } .sm-guide { z-index: 1; } .sm-spr { z-index: 2; } .sm-blk { z-index: 3; } .sm-pos { z-index: 4; } .sm-vec { z-index: 5; } .sm-clock { z-index: 6; }
+.sm-gl-trace { will-change: clip-path; }
+.sm-gcur { position: absolute; left: 0; width: 0; border-left: 1.2px dashed rgba(27, 35, 48, .7); will-change: transform; pointer-events: none; }
+.sm-gdots { position: absolute; inset: 0; pointer-events: none; }
+.sm-gdot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.6px solid #fff; will-change: transform; }
+.sm-stagebox.grab { cursor: grabbing; }
+.sm-clock { position: absolute; top: 12px; right: 18px; font-family: "KaTeX_Main", "Latin Modern Roman", "STIX Two Text", Cambria, serif; font-size: 26px; color: #1b2330; font-variant-numeric: tabular-nums; pointer-events: none; }
+.sm-clock b { font-weight: 500; }
+
+/* Шкала времени */
+.sm-scrubrow { padding: 0 6px; }
+.sm-scrub, .sm-par input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; margin: 0; background: transparent; cursor: pointer; --p: 0%; }
+.sm-scrub::-webkit-slider-runnable-track, .sm-par input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(to right, var(--sm-acc) var(--p), var(--sm-track) var(--p)); }
+.sm-scrub::-moz-range-track, .sm-par input[type=range]::-moz-range-track { height: 6px; border-radius: 99px; background: linear-gradient(to right, var(--sm-acc) var(--p), var(--sm-track) var(--p)); }
+.sm-scrub::-webkit-slider-thumb, .sm-par input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; border: 1px solid #c9d1de; box-shadow: 0 2px 6px rgba(15, 23, 42, .22); }
+.sm-scrub::-moz-range-thumb, .sm-par input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid #c9d1de; box-shadow: 0 2px 6px rgba(15, 23, 42, .22); }
+.sm-scrub:focus-visible, .sm-par input[type=range]:focus-visible { outline: 2px solid var(--sm-acc); outline-offset: 3px; border-radius: 8px; }
+.sm-ticks { position: relative; height: 22px; margin: -4px 12px 0; color: #c2410c; }
+.sm-ticks > span { position: absolute; top: 0; transform: translateX(-50%); }
+
+/* Кнопки */
+.sm-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 24px; border: 0; border-radius: 99px; font: inherit; font-weight: 700; font-size: 15px; color: #fff; background: var(--sm-acc); cursor: pointer; box-shadow: 0 6px 16px color-mix(in srgb, var(--sm-acc) 35%, transparent); transition: transform .15s, filter .15s; }
+.sm-btn:hover { filter: brightness(1.07); } .sm-btn:active { transform: scale(.97); }
+.sm-btn.sm-ghost { color: var(--sm-text2); background: color-mix(in srgb, var(--sm-text2) 9%, transparent); box-shadow: none; }
+.sm-seg, .sm-tog { display: inline-flex; gap: 4px; padding: 4px; border-radius: 99px; background: color-mix(in srgb, var(--sm-text2) 9%, transparent); }
+.sm-seg button, .sm-tog button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--sm-text2); padding: 9px 16px; border-radius: 99px; cursor: pointer; transition: background .15s, color .15s; }
+.sm-seg button.on { background: var(--sm-bg); color: var(--sm-text); box-shadow: 0 1px 4px rgba(15, 23, 42, .18); }
+.sm-tog { margin-left: auto; background: transparent; padding: 0; gap: 8px; flex-wrap: wrap; }
+.sm-tog button { display: inline-flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--c) 78%, var(--sm-text)); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.sm-tog button i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.sm-tog button.on { background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }
+
+/* Графики */
+.sm-gcard { padding: 14px 14px 12px; background: #fff; }
+.sm-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 2px 4px 10px; }
+.sm-chips-l { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #6b7a90; margin-right: 4px; }
+.sm-chips button { border: 0; background: #eef2f8; color: #3b475c; border-radius: 99px; padding: 5px 16px; font-size: 15px; cursor: pointer; transition: background .15s, color .15s; }
+.sm-chips button.on { background: #dbe7ff; color: #1d3f9c; box-shadow: inset 0 0 0 1.5px #2563eb; }
+.sm-gwrap { position: relative; width: 100%; }
+
+/* Параметры */
+.sm-par { display: block; margin: 0 0 16px; }
+.sm-par:last-child { margin-bottom: 0; }
+.sm-par-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 15px; color: var(--sm-text2); }
+.sm-par-h output { font-weight: 800; color: var(--sm-text); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--sm-text2) 11%, transparent); padding: 5px 12px; border-radius: 12px; white-space: nowrap; }
+.sm-par-h output small { font-weight: 600; color: var(--sm-text2); font-size: 12.5px; }
+
+/* Таблица положений */
+.sm-tab { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sm-tab th, .sm-tab td { padding: 8px 4px; text-align: right; }
+.sm-tab thead th { font-weight: 500; color: var(--sm-text2); padding-bottom: 4px; }
+.sm-tab thead th small { display: block; font-size: 11px; opacity: .8; }
+.sm-tab tbody th { text-align: left; font-weight: 700; padding-left: 10px; white-space: nowrap; border-radius: 12px 0 0 12px; }
+.sm-tab tbody td:last-child { padding-right: 10px; border-radius: 0 12px 12px 0; }
+.sm-tab tbody tr { transition: background .15s; }
+.sm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: #2563eb; } .sm-dot-ext { background: #f08a00; }
+.sm-tab tbody tr.hot[data-r="ext"] > * { background: #ffe9cc; color: #1b2330; }
+.sm-tab tbody tr.hot[data-r="eq"] > * { background: #dbe7ff; color: #1b2330; }
+.sm-now th, .sm-now td { color: var(--sm-text2); border-top: 1px dashed var(--sm-line); border-radius: 0 !important; }
+.sm-note { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--sm-text2); }
+.sm-out { margin: 0; display: grid; gap: 8px; }
+.sm-out div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 15px; }
+.sm-out dt { color: var(--sm-text2); } .sm-out dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Формулы (настоящий LaTeX) */
+.sm-formulas { margin-top: 18px; }
+.sm-fr { display: flex; flex-wrap: wrap; gap: 20px 48px; }
+.sm-fm small { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--sm-text2); }
+.sm-fm small i { width: 9px; height: 9px; border-radius: 3px; }
+.sm-f .katex { font-size: 1.5em; } .sm-f .katex-display { margin: 0; text-align: left; } .sm-f .katex-display > .katex { text-align: left; }
+.sm-f { overflow-x: auto; max-width: 100%; }
+
+@container (max-width: 880px) { .sm-grid { grid-template-columns: minmax(0, 1fr); } .sm-tog { margin-left: 0; } }
+@media (max-width: 560px) {
+  .sm-card { border-radius: 20px; padding: 16px; }
+  .sm-fig { padding: 10px 10px 16px; } .sm-gcard { padding: 10px; }
+  .sm-btn { min-height: 44px; padding: 0 20px; } .sm-clock { font-size: 20px; top: 8px; right: 12px; }
+  .sm-f .katex { font-size: 1.25em; }
+}
+@media (prefers-reduced-motion: reduce) { .sm-btn, .sm-tab tbody tr, .sm-seg button, .sm-tog button, .sm-chips button { transition: none; } }
+
+/* Каталог песочниц в кабинете */
+.sm-head { margin: 4px 0 18px; } .sm-head h1 { margin: 0 0 8px; font-size: clamp(30px, 4vw, 46px); letter-spacing: -.03em; } .sm-head p { margin: 0; max-width: 72ch; line-height: 1.55; font-size: 17px; }
+.sm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.sm-tile { position: relative; display: grid; gap: 8px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--line, #dbe3ee); background: var(--surface, #fff); color: inherit; text-decoration: none; min-height: 160px;
+  transition: transform .3s cubic-bezier(.22, .8, .24, 1), box-shadow .3s, border-color .3s; }
+a.sm-tile:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--accent, #2563eb) 50%, var(--line, #dbe3ee)); box-shadow: var(--shadow-hover, 0 12px 30px rgba(0, 0, 0, .12)); }
+.sm-tile-t { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-strong, #1d4ed8); }
+.sm-tile b { font-size: 19px; } .sm-tile p { margin: 0; color: var(--text-2, #5b6b82); line-height: 1.45; font-size: 14.5px; }
+.sm-open, .sm-soon { margin-top: auto; padding-top: 6px; font-weight: 700; font-size: 14px; color: var(--accent-strong, #1d4ed8); }
+.sm-soon { color: var(--text-3, #8a99b0); } .sm-tile.soon { opacity: .72; }
+
+/* ===== Раскладка v3: сцена и графики одной парой, ниже две симметричные колонки ===== */
+.sm-fig { padding: 18px; display: grid; gap: 14px; }
+.sm-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.sm-gbox { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #fff; border: 1px solid #e3e9f2; border-radius: 20px; padding: 12px 12px 8px; }
+.sm-gbox .sm-chips { margin: 0 2px 8px; }
+.sm-gbox .sm-gwrap { flex: 1 1 0; min-height: 0; }
+.sm-gcard { display: none; }
+.sm-trio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: stretch; }
+.sm-formulas { margin-top: 0; }
+.sm-fr { display: grid; gap: 18px; }
+.sm-stagebox { border-radius: 20px; }
+
+/* Секунды: обычный шрифт сайта, по центру сверху, ширина не прыгает */
+.sm-clock { top: 12px; right: auto; left: 50%; transform: translateX(-50%); min-width: 98px; text-align: center; padding: 5px 16px; border-radius: 99px; background: rgba(255, 255, 255, .92);
+  box-shadow: 0 1px 5px rgba(15, 23, 42, .14); font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.25; color: #1b2330; contain: layout paint style; }
+.sm-clock b { font-weight: 700; }
+
+/* Шкала времени: рисуется элементами, которые только сдвигаются; настоящий ползунок лежит сверху невидимым (клавиатура, перетаскивание) */
+.sm-scrubrow { position: relative; padding: 0 14px; height: 54px; }
+.sm-track { position: relative; height: 6px; margin-top: 12px; border-radius: 99px; background: var(--sm-track); }
+.sm-fill { position: absolute; inset: 0; border-radius: 99px; background: var(--sm-acc); transform-origin: left center; transform: scaleX(0); will-change: transform; }
+.sm-knob { position: absolute; left: 0; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #fff; border: 1px solid #c9d1de; box-shadow: 0 2px 6px rgba(15, 23, 42, .25); will-change: transform; }
+.sm-scrub { position: absolute; left: 14px; right: 14px; top: 0; width: calc(100% - 28px); height: 30px; opacity: 0; margin: 0; cursor: pointer; }
+.sm-scrubrow:focus-within .sm-knob { outline: 2px solid var(--sm-acc); outline-offset: 3px; }
+.sm-ticks { position: absolute; left: 14px; right: 14px; top: 30px; height: 20px; margin: 0; }
+.sm-btns { justify-content: center; }
+.sm-tog { margin-left: 0; }
+
+/* «Положения»: сетка вместо таблицы, чтобы обновление цифр не пересчитывало вёрстку */
+.sm-tab { display: grid; gap: 4px; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; border-collapse: initial; }
+.sm-tr { display: grid; grid-template-columns: minmax(100px, 1.9fr) repeat(5, minmax(0, 1fr)); align-items: center; padding: 8px 6px; border-radius: 12px; contain: layout paint style; transition: background .15s; }
+.sm-tr > span { text-align: right; padding: 0 2px; }
+.sm-tr > .sm-rn { text-align: left; font-weight: 700; white-space: nowrap; padding-left: 4px; }
+.sm-th { color: var(--sm-text2); padding-bottom: 2px; } .sm-th small { display: block; font-size: 11px; opacity: .85; }
+.sm-tr.hot[data-r="ext"] { background: #ffe9cc; color: #1b2330; } .sm-tr.hot[data-r="eq"] { background: #dbe7ff; color: #1b2330; }
+.sm-tr.sm-now { color: var(--sm-text2); border-top: 1px dashed var(--sm-line); border-radius: 0; margin-top: 4px; }
+
+@container (max-width: 780px) {
+  .sm-split { grid-template-columns: minmax(0, 1fr); }
+  .sm-gbox .sm-gwrap { flex: none; aspect-ratio: 5 / 4; }
+  .sm-trio { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) { .sm-fig { padding: 10px 10px 14px; } .sm-clock { font-size: 15px; min-width: 84px; top: 8px; } .sm-gbox { padding: 8px; } }
+
+/* ===== Надёжная раскладка: без aspect-ratio внутри сетки (Safari считает такие блоки иначе и схлопывает сцену) ===== */
+.sm-fig { display: flex; flex-direction: column; gap: 14px; }
+.sm-split { display: flex; flex-direction: row; gap: 16px; align-items: stretch; }
+.sm-split > * { flex: 1 1 0; min-width: 0; }
+.sm-stagebox { aspect-ratio: auto; width: 100%; }
+.sm-stagebox::before { content: ""; display: block; padding-top: var(--ar, 77%); }
+.sm-gbox .sm-gwrap { flex: 1 1 0; min-height: 0; aspect-ratio: auto; }
+@container (max-width: 780px) {
+  .sm-split { flex-direction: column; }
+  .sm-split > * { flex: none; width: 100%; }
+  .sm-gbox .sm-gwrap { flex: none; height: 0; padding-top: 82%; }
+}
+
+/* Общие стили полей кабинета рисуют вокруг ползунка рамку и поля: у песочницы свой вид */
+.sm input[type=range] { border: 0; background: transparent; padding: 0; box-shadow: none; min-height: 0; height: 26px; border-radius: 0; }
+.sm input[type=range]:focus { box-shadow: none; }
+.sm .sm-par input[type=range], .sm input.sm-scrub { border: 0 !important; background: transparent !important; padding: 0 !important; box-shadow: none !important; min-height: 0 !important; height: 26px !important; border-radius: 0 !important; }
+.sm input.sm-scrub { height: 30px !important; }
+.sm-f { overflow: visible; }
+@media (max-width: 560px) { .sm-f { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .sm-f::-webkit-scrollbar { display: none; } }
+
+/* Изоляция: анимация внутри сцены и графика не заставляет браузер пересчитывать и перерисовывать остальную страницу */
+.sm-stagebox, .sm-gbox { contain: layout paint style; }
+.sm-btns, .sm-scrubrow { contain: layout style; }
+
+/* Цвет строки «Положений» задаёт сцена (--rc) */
+.sm-dot { background: var(--rc, #2563eb) !important; }
+.sm-tr.hot { background: color-mix(in srgb, var(--rc, #2563eb) 22%, #fff) !important; color: #1b2330; }
+
+/* Сцена «Бросок под углом» */
+.sm-traj { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; pointer-events: none; will-change: clip-path; }
+.sm-ball { position: absolute; left: 0; top: 0; display: block; z-index: 3; pointer-events: none; will-change: transform; }
+.sm-pvec { position: absolute; left: 0; top: 0; display: block; z-index: 4; pointer-events: none; will-change: transform; }
+
+/* Сцена «Равноускоренное движение» */
+.sm-cart { position: absolute; left: 0; display: block; z-index: 3; pointer-events: none; will-change: transform; }
+.sm-kvec { position: absolute; left: 0; display: block; z-index: 4; pointer-events: none; will-change: transform; }
+
+/* Выбор из вариантов (например, планета) */
+.sm-opts { display: flex; width: 100%; }
+.sm-opts button { flex: 1; padding: 8px 6px; font-size: 13px; }
+.sm-opts button.on { background: var(--sm-bg); color: var(--sm-text); box-shadow: 0 1px 4px rgba(15, 23, 42, .18); }
+
+/* Сцена «Математический маятник» */
+.sm-pend { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; z-index: 3; pointer-events: none; will-change: transform; }
+.sm-rod { position: absolute; top: 0; background: #27303f; border-radius: 2px; }
+.sm-bob { position: absolute; display: block; }
+.sm-pvec2 { position: absolute; left: 0; top: 0; display: block; z-index: 4; pointer-events: none; will-change: transform; }
+
+/* Сцена «Плавание и сила Архимеда» */
+.sm-abody { position: absolute; left: 0; top: 0; display: block; z-index: 2; pointer-events: none; will-change: transform; }
+.sm-water { position: absolute; z-index: 3; pointer-events: none; will-change: transform; box-sizing: border-box; }
+.sm-avec { position: absolute; left: 0; top: 0; display: block; z-index: 5; pointer-events: none; will-change: transform; }
+
+/* «Свободные» сцены: карточка состояния справа, ряд кнопок действий под ней */
+.sm-info { background: var(--sm-bg); padding: 16px 18px; overflow: hidden; }
+.sm-info-in { font-size: 14.5px; line-height: 1.5; color: var(--sm-text); }
+.sm-info-in h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--sm-text2); }
+.sm-acts { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: center; padding-top: 4px; }
+.sm-actgrp { display: grid; gap: 6px; justify-items: center; }
+.sm-actgrp small { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--sm-text2); }
+.sm-actbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.sm-abtn { border: 0; font: inherit; font-weight: 700; font-size: 14px; padding: 9px 16px; border-radius: 99px; cursor: pointer; color: color-mix(in srgb, var(--c) 82%, var(--sm-text)); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 40%, transparent); transition: background .15s, transform .12s; }
+.sm-abtn:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 26%, transparent); }
+.sm-abtn:active:not(:disabled) { transform: scale(.96); }
+.sm-abtn:disabled { opacity: .45; cursor: default; }
+.sm-free .sm-fig { gap: 16px; }
+.sm-free .sm-trio { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sm-extra { grid-column: 1 / -1; }
+.sm-it { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+.sm-it td { padding: 4px 0; border-bottom: 1px dashed var(--sm-line); } .sm-it td:last-child { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sm-big { font-size: 40px; line-height: 1.1; margin: 2px 0 6px; } .sm-big .katex { font-size: 1em; }
+.sm-chip { display: inline-block; padding: 3px 12px; border-radius: 99px; font-size: 13px; font-weight: 800; background: var(--sm-soft); color: var(--sm-acc-s); }
+.sm-eq { padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--sm-text2) 8%, transparent); margin: 6px 0; font-size: 15px; overflow-x: auto; }
+.sm-eq small { display: block; margin-top: 3px; font-size: 12px; color: var(--sm-text2); }
+@container (max-width: 780px) { .sm-free .sm-trio { grid-template-columns: minmax(0, 1fr); } .sm-free .sm-gbox.sm-info { min-height: 0; } }
+
+/* Сцена «Атом и ядро» */
+.sm-orbits, .sm-fx { position: absolute; inset: 0; pointer-events: none; }
+.sm-orbits { z-index: 2; } .sm-fx { z-index: 4; }
+.sm-orbit { position: absolute; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.sm-electron { position: absolute; left: 0; top: 0; width: var(--ds, 10px); height: var(--ds, 10px); margin: calc(var(--ds, 10px) / -2) 0 0 calc(var(--ds, 10px) / -2); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #9cc2ff, #1f56c9); box-shadow: 0 0 0 1px rgba(20, 50, 130, .55); transform: translate(calc(var(--x) * var(--f, 1) * 1px), calc(var(--y) * var(--f, 1) * 1px)); }
+.sm-fx > * { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.sm-fx-alpha { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: radial-gradient(circle at 32% 30%, #ffb3b3, #d92d2d 55%, #7d8799 56%, #7d8799); box-shadow: 0 0 0 1px rgba(60, 20, 20, .5); }
+.sm-fx-e, .sm-fx-pos { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; }
+.sm-fx-e { background: radial-gradient(circle at 35% 30%, #9cc2ff, #1f56c9); } .sm-fx-pos { background: radial-gradient(circle at 35% 30%, #ffb3b3, #d92d2d); }
+.sm-fx-nu { width: 22px; height: 0; margin: 0 0 0 -11px; border-top: 2px dashed #7d8799; }
+.sm-fx-ph { width: 56px; height: 14px; margin: -7px 0 0 -28px; background: repeating-linear-gradient(90deg, transparent 0 6px, #e8590c 6px 8px); -webkit-mask: radial-gradient(ellipse at center, #000 40%, transparent 72%); mask: radial-gradient(ellipse at center, #000 40%, transparent 72%); }
+
+/* Сцена «Закон Ома и цепи» */
+.sm-edots { position: absolute; inset: 0; pointer-events: none; z-index: 2; contain: layout paint style; }
+.sm-edot { position: absolute; left: 0; top: 0; width: var(--ds, 9px); height: var(--ds, 9px); margin: calc(var(--ds, 9px) / -2) 0 0 calc(var(--ds, 9px) / -2); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffd37a, #f08c00); box-shadow: 0 0 0 1px rgba(140, 70, 0, .55); will-change: transform; }
+.sm-it4 th { font-size: 12px; font-weight: 700; color: var(--sm-text2); text-align: right; padding: 2px 0 4px; border-bottom: 1px solid var(--sm-line); }
+.sm-it4 td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } .sm-it4 td:first-child, .sm-it4 th:first-child { text-align: left; }
+.sm-it4 .sm-itt td { font-weight: 800; border-bottom: 0; border-top: 1.5px solid var(--sm-line); }
+
+/* Сцена «Нагревание и плавление» */
+.sm-hv-w, .sm-hv-i, .sm-hv-hg { position: absolute; transform-origin: 50% 100%; will-change: transform; pointer-events: none; }
+.sm-hv-w { z-index: 1; border-radius: 0 0 10px 10px; background: linear-gradient(180deg, rgba(110, 185, 255, .62), rgba(40, 125, 235, .72)); }
+.sm-hv-i { z-index: 2; border-radius: 8px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .0) 0 38px, rgba(255, 255, 255, .85) 38px 40px), linear-gradient(180deg, rgba(232, 246, 255, .95), rgba(160, 208, 250, .92)); box-shadow: inset 0 0 0 1.5px rgba(70, 130, 200, .55); }
+.sm-hv-hg { z-index: 2; border-radius: 4px; background: linear-gradient(180deg, #ff6b6b, #e03131); }
+.sm-hv-glow { position: absolute; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 100%, rgba(255, 120, 40, .85), rgba(255, 120, 40, 0) 70%); }
+.sm-hv-fx { position: absolute; inset: 0; pointer-events: none; z-index: 4; contain: layout paint style; }
+.sm-hv-puff, .sm-hv-bub { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
+.sm-hv-puff { width: calc(var(--f, 1) * 30px); height: calc(var(--f, 1) * 30px); margin: calc(var(--f, 1) * -15px) 0 0 calc(var(--f, 1) * -15px); background: radial-gradient(circle, rgba(255, 255, 255, .95), rgba(205, 214, 228, .55) 55%, rgba(205, 214, 228, 0) 72%); }
+.sm-hv-bub { width: calc(var(--f, 1) * 9px); height: calc(var(--f, 1) * 9px); margin: calc(var(--f, 1) * -4.5px) 0 0 calc(var(--f, 1) * -4.5px); background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .95), rgba(255, 255, 255, .25)); box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
+.sm-hv-state { position: absolute; z-index: 5; left: 3%; top: 3%; padding: 5px 14px; border-radius: 99px; font-size: 15px; font-weight: 800; background: rgba(255, 255, 255, .88); color: #1d3f9c; box-shadow: inset 0 0 0 1.5px #2563eb; pointer-events: none; }
+.sm-hv-state[data-k="melt"] { color: #1864ab; box-shadow: inset 0 0 0 1.5px #339af0; } .sm-hv-state[data-k="boil"] { color: #c2410c; box-shadow: inset 0 0 0 1.5px #e8590c; } .sm-hv-state[data-k="steam"] { color: #495057; box-shadow: inset 0 0 0 1.5px #868e96; }
+.sm-hv-t { position: absolute; z-index: 5; left: 81.5%; top: 11%; transform: translateX(-50%); font: 700 22px/1 "KaTeX_Main", serif; color: #1b2330; pointer-events: none; white-space: nowrap; }
+@container (max-width: 520px) { .sm-hv-state { font-size: 13px; padding: 4px 11px; } .sm-hv-t { font-size: 18px; } }
+
+/* Сцена «Столкновения» */
+.sm-spark { position: absolute; z-index: 6; pointer-events: none; opacity: 0; will-change: transform, opacity; transform-origin: 50% 50%; }
+
+/* Сцена «Как изменится величина?» */
+.sm-pr-f { position: absolute; z-index: 2; left: 0; right: 0; top: 3%; text-align: center; font-size: max(21px, calc(var(--f, 1) * 34px)); color: #1b2330; pointer-events: none; }
+.sm-pr-f .katex-display { margin: 0; }
+.sm-pr-q { position: absolute; z-index: 2; left: 5%; right: 5%; top: 24%; text-align: center; font-size: max(14px, calc(var(--f, 1) * 20px)); line-height: 1.35; font-weight: 600; color: #1b2330; pointer-events: none; }
+
+/* Сцена «Механические волны» */
+.sm-wband { position: absolute; left: 0; z-index: 3; pointer-events: none; display: block; }
+
+/* Сцена «Электромагнитная индукция» */
+.sm-lenz { position: absolute; z-index: 6; left: 4%; right: 4%; top: 12%; text-align: center; font-size: max(13px, 3.1cqw); font-weight: 700; padding: 6px 12px; border-radius: 12px; background: rgba(255, 255, 255, .92); color: #1d3f9c; box-shadow: inset 0 0 0 1.5px #2563eb; pointer-events: none; }
+/* Узкие экраны: длинные формулы и наборы вариантов не должны расширять страницу */
+.sm-fm, .sm-fr > * { min-width: 0; max-width: 100%; }
+.sm-opts { flex-wrap: wrap; border-radius: 18px; } .sm-opts button { flex: 1 1 auto; white-space: nowrap; }

@@ -1,0 +1,15 @@
+// Настройки подключения к Supabase (Project Settings → API).
+// Пока поля пустые, сайт работает в демо-режиме на вымышленных данных.
+// anon key — публичный ключ, его можно хранить здесь. service_role key сюда НЕ вставлять!
+export const CONFIG = {
+  supabaseUrl: 'https://smyiiwgwfvpbnwwftldt.supabase.co',
+  supabaseAnonKey: 'sb_publishable_0GBAurEmj3WW1osiR16Uqw_BKWyz7PD',
+};
+
+// Данные преподавателя для шапки и кнопки связи.
+export const TUTOR = {
+  name: 'Илья Мамчук',
+  initials: 'ИМ',
+  title: 'Преподаватель физики',
+  telegram: 'mamchuck_formula',
+};
