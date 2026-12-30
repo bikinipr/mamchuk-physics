@@ -10,7 +10,7 @@ import {
 import { backupOverdue, lastBackup, bindBackup } from './backup.js?v=202611091430';
 import { trainerTutor, trainerReviewBlock } from './trainer.js?v=202611091430';
 import { mountTelegramBanner, linksFor } from './telegram.js?v=202611091430';
-import { loadGame, gameBlock, tutorClaims, bindTutorClaims } from './game.js?v=202611091430';
+import { loadGame, gameBlock, tutorClaims, bindTutorClaims } from './game.js?v=174';
 import { loadDrill, drillBlock } from './drill.js?v=202611091430';
 import { mockProgress, mockTutorView, bindMockProgress } from './mock.js?v=202611091430';
 import { cardsPage } from './cards.js?v=202611091430';
@@ -258,10 +258,16 @@ function reportForm(ctx, lesson) {
   });
 }
 
-function homeworkForm(ctx, student, hw) {
+async function homeworkForm(ctx, student, hw) {
+  let linked;
+  try {
+    linked=(await ctx.api.select('student_memberships',{cols:'student_id',eq:{student_id:student.id,role:'student'}})).length>0;
+  } catch {return toast('Не удалось проверить подключение ученика','error')}
   const m = modal({
-    title: hw ? 'Изменить задание' : 'Новое домашнее задание',
+    title: (hw ? 'Изменить задание · ' : 'Новое ДЗ · ') + student.name,
+    submit:linked?'Сохранить':'Сохранить в карточке',
     body: h`
+      ${linked?h`<p>Кабинет ученика подключён</p>`:h`<p class="text-warn">Ученик не подключён. Задание появится у него после активации приглашения из раздела «Доступ».</p>`}
       <label class="field"><span>Предмет</span><select name="subject">${subjectOptions(student.subjects, hw?.subject)}</select></label>
       <label class="field"><span>Название</span><input name="title" required value="${hw?.title || ''}"></label>
       <label class="field"><span>Инструкция</span><textarea name="description" rows="4">${hw?.description || ''}</textarea></label>
@@ -275,7 +281,7 @@ function homeworkForm(ctx, student, hw) {
       await uploadForStudent(ctx.api, student.id, d.files, { homework_id: x.id, subject: x.subject });
       await attachItems(ctx.api, student.id, picked, { homework_id: x.id });
       if (d.url) await ctx.api.insert('materials', { student_id: student.id, homework_id: x.id, subject: x.subject, title: 'Ссылка к заданию', url: d.url });
-      toast(hw ? 'Сохранено' : 'Задание выдано'); ctx.refresh();
+      toast(!linked?'Сохранено в карточке без подключения':hw?'Сохранено':'Задание выдано · '+student.name); ctx.refresh();
     },
   });
   const picked = libraryField(ctx.api, m, { subject: () => $('[name=subject]', m.el).value });
@@ -501,22 +507,23 @@ async function assign165(ctx,students,data) {
   return rows.length;
 }
 
-function bulk165(ctx,list,group,onSave) {
+function bulk165(ctx,list,group,onSave,source=null) {
   const active=list.filter(s=>s.status==='active');
   if(!active.length)return toast('В выборке нет занимающихся учеников','error');
   const box=modal({title:'Выдать домашку',submit:'Выдать',body:h`
-    <label class="field"><span>Название</span><input name="title" required maxlength="140" placeholder="Например, графики движения"></label>
-    <label class="field"><span>Что нужно сделать</span><textarea rows="3" name="description"></textarea></label>
+    <label class="field"><span>Название</span><input name="title" required maxlength="140" value="${source?.title||''}" placeholder="Например, графики движения"></label>
+    <label class="field"><span>Что нужно сделать</span><textarea rows="3" name="description">${source?.description||''}</textarea></label>
     <label class="field"><span>Сдать до 20:00 по вашему времени</span><input type="date" name="due" required value="${dueInput(Date.now()+3*864e5)}"></label>
     <b>${group?.title||'Выбранные ученики'} · <span data-total></span></b>
-    <div class="members165">${active.map(s=>h`<label class="pick165"><input type="checkbox" name="student" value="${s.id}" ${group?'checked':''}>${s.name}</label>`)}</div>`,
+    <div class="members165">${active.map(s=>h`<label class="pick165"><input type="checkbox" name="student" value="${s.id}" ${group?'checked':''}>${s.name} · ${s.linked?'Подключён':'Нет подключения'}</label>`)}</div>`,
     onSubmit:async d=>{
       const n=await assign165(ctx,active,d);
-      onSave();toast('Задание выдано · '+n);
+      onSave();toast('Сохранено заданий · '+n);
     }});
   const update=()=>{
     const n=box.el.querySelectorAll('[name=student]:checked').length;
-    box.el.querySelector('[data-total]').textContent=n+' из '+active.length;
+    const offline=active.filter((s,i)=>!s.linked&&box.el.querySelectorAll('[name=student]')[i].checked).length;
+    box.el.querySelector('[data-total]').textContent=n+' из '+active.length+(offline?' · Без подключения — '+offline+'. Увидят ДЗ после активации приглашения.':'');
     box.el.querySelector('[type=submit]').disabled=!n;
   };
   box.el.addEventListener('change',update);
@@ -524,7 +531,9 @@ function bulk165(ctx,list,group,onSave) {
 }
 
 async function studentsPage(view, _p, ctx) {
-  const [students,teams,members]=await Promise.all(['students','course_groups','course_group_members'].map(t=>ctx.api.select(t,t==='students'?{order:'name'}:{})));
+  const [students,teams,members,accounts]=await Promise.all(['students','course_groups','course_group_members','student_memberships'].map(t=>ctx.api.select(t,t==='students'?{order:'name'}:{})));
+  const connected=new Set(accounts.filter(a=>a.role==='student').map(a=>a.student_id));
+  students.forEach(s=>s.linked=connected.has(s.id));
   let mode='cards',data=null,serial=0;
   mount(view,h`
     ${pageHero({eyebrow:'Ученики',title:'Мои ',accent:'ученики',actions:h`<button class="btn btn-soft" id="issue">Выдать ДЗ</button><button class="btn btn-primary" id="add">${I.plus}<span>Ученик</span></button>`})}
@@ -543,7 +552,7 @@ async function studentsPage(view, _p, ctx) {
     for(const b of $$('[data-mode]',view))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
     $('#issue',view).disabled=!list.some(s=>s.status==='active');
     if(!list.length)return mount(out,empty(students.length?'Никого не найдено':'Добавьте первого ученика',I.users));
-    if(mode==='cards')return mount(out,h`${list.map(s=>h`<a class="student-card card" href="#/student/${s.id}"><span class="avatar avatar-lg">${s.name[0]}</span><div class="item-main"><div class="item-title">${s.name}</div><div class="item-meta">${s.grade?s.grade+' класс · ':''}Физика</div></div></a>`)}`);
+    if(mode==='cards')return mount(out,h`${list.map(s=>h`<a class="student-card card" href="#/student/${s.id}"><span class="avatar avatar-lg">${s.name[0]}</span><div class="item-main"><div class="item-title">${s.name}</div><div class="item-meta">${s.grade?s.grade+' класс · ':''}Физика</div><div class="item-meta">${s.linked?'Кабинет подключён':'Нет подключения'}</div></div></a>`)}`);
     mount(out,h`<p role="status">Загружаем журнал…</p>`);
     try{
       data??=Promise.all(['homework','submissions','lesson_progress'].map(t=>ctx.api.select(t)));
@@ -642,12 +651,22 @@ async function studentPage(view, [id, tab = ''], ctx) {
             ${x.description ? h`<div class="item-text">${x.description}</div>` : ''}</div>
           <div class="item-side"><span class="badge ${st.cls}">${st.label}</span><div class="actions">
             ${sub ? h`<button class="btn btn-${sub.reviewed_at ? 'ghost' : 'primary'} btn-sm" data-review="${x.id}">${sub.reviewed_at ? 'Ответ' : 'Проверить'}</button>` : ''}
+            ${!files.length?h`<button class="btn btn-soft btn-sm" data-copy-hw="${x.id}">Выдать ещё</button>`:''}
             <button class="btn btn-ghost btn-sm" data-hedit="${x.id}">Изменить</button>
             <button class="icon-btn" data-hdel="${x.id}" aria-label="Удалить">${I.trash}</button></div></div></div>`;
       })}</div>` : empty('Заданий пока нет', I.book)}`);
     const H = byId(hws);
     $('#add', view).addEventListener('click', () => homeworkForm(ctx, s));
     $$('[data-review]', view).forEach((b) => b.addEventListener('click', () => reviewForm(ctx, H[b.dataset.review], subBy[b.dataset.review], s.name)));
+    $$('[data-copy-hw]',view).forEach(b=>b.onclick=async()=>{
+      try{
+        const [students,accounts]=await Promise.all([api.select('students'),api.select('student_memberships',{eq:{role:'student'}})]);
+        const connected=new Set(accounts.map(a=>a.student_id));
+        const list=students.filter(r=>r.id!==id&&connected.has(r.id)&&r.subjects?.includes('Физика')).map(r=>({...r,linked:true}));
+        if(!list.some(r=>r.status==='active'))return toast('Других подключённых учеников нет','error');
+        bulk165(ctx,list,null,()=>{},H[b.dataset.copyHw]);
+      }catch{toast('Не удалось загрузить получателей','error')}
+    });
     $$('[data-hedit]', view).forEach((b) => b.addEventListener('click', () => homeworkForm(ctx, s, H[b.dataset.hedit])));
     $$('[data-hdel]', view).forEach((b) => b.addEventListener('click', () =>
       confirmDialog('Удалить задание вместе с ответом ученика?', async () => { await api.remove('homework', b.dataset.hdel); toast('Удалено'); ctx.refresh(); })));

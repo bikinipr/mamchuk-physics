@@ -1,5 +1,5 @@
 import {media,collections} from './media.js?v=172';
-import {physicsBank} from '../../bank/bank.js?v=172';
+import {physicsBank} from '../../bank/bank.js?v=174';
 import {lesson,isLesson} from './topic.js?v=172';
 import {directory} from './catalog.js';
 import { CONFIG, TUTOR } from './config.js?v=169';
@@ -36,8 +36,8 @@ async function start() {
   try {
     ctx.me = await api.me();
     if(seq!==launch || recovering)return;
-    if(ctx.me?.role==='tutor')({tutorRoutes,tutorNav}=await import('./tutor.js?v=171'));
-    else if(ctx.me)({familyRoutes,familyNav}=await import('./family.js?v=171'));
+    if(ctx.me?.role==='tutor')({tutorRoutes,tutorNav}=await import('./tutor.js?v=174'));
+    else if(ctx.me)({familyRoutes,familyNav}=await import('./family.js?v=174'));
     if(seq!==launch || recovering)return;
   } catch (e) {
     return mount(root, h`<div class="center-screen"><div class="card auth-card"><h1>Ошибка подключения</h1><p class="muted">${e.message}</p>

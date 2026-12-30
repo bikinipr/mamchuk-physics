@@ -53,12 +53,23 @@ export function physicsBank(view,[exam,id],ctx){
   <details class="solution166" ${state[uid]?'':'hidden'}><summary>Разбор решения</summary><p>${why}</p></details>
   <a class="next166" href="${next?url(code,next[0]):url(code)}">${next?'Следующая нерешённая задача':'К результатам'} →</a></article>`);
   const form=view.querySelector('form');
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
    e.preventDefault();
    const value=form.querySelector('input').value;
    const msg=view.querySelector('[role=status]');
    if(!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value.trim())){msg.textContent='Введи только число без единиц измерения.';return}
-   const ok=correct(value,answer);
+   let ok=correct(value,answer);
+   if(ctx?.me.role==='student'&&ctx.studentId){
+     const button=form.querySelector('button');
+     if(button.disabled)return;
+     button.disabled=true;
+     try{
+       ok=await ctx.api.rpc('record_physics_answer',{sid:ctx.studentId,item:uid,answer:Number(value.trim().replace(',','.'))});
+     }catch{
+       msg.textContent='Не удалось сохранить ответ. Проверь подключение и повтори.';
+       return;
+     }finally{button.disabled=false}
+   }
    if(ok||state[uid]!=='ok')state[uid]=ok?'ok':'retry';
    memory.set(key,state);
    try{localStorage.setItem(key,JSON.stringify(state))}catch{}

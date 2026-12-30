@@ -7,8 +7,53 @@ const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 
 const word = (n, one, few, many) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 const CLAIM_LABEL = { requested: 'Ждёт подтверждения', approved: 'Подтверждено', used: 'Использовано', declined: 'Отклонено' };
 
+import {tasks} from '../../bank/tasks.js';
+import {numbers} from '../../bank/sections.js';
+
+export function buildProgress(data){
+  const day=d=>Date.parse(d+'T00:00:00Z')/86400000;
+  const solved=new Set(), tried=new Set(), days=new Set();
+  for(const [id,date,ok] of data.events){
+    tried.add(id);
+    if(ok){ solved.add(id); days.add(day(date)); }
+  }
+  let best=0,run=0,last=-Infinity;
+  for(const d of [...days].sort((a,b)=>a-b)){
+    run=d===last+1?run+1:1;
+    best=Math.max(best,run); last=d;
+  }
+  const today=day(data.today);
+  const streak={current:today-last<=1?run:0,best,done_today:last===today};
+  const total=solved.size*10+data.homework*30+data.topics*20+data.lessons*10;
+  const level=1+Math.floor(total/100);
+  const xp={total,level,level_from:(level-1)*100,level_to:level*100};
+  const map=[];
+  for(const exam of ['oge','ege']){
+    const list=tasks[exam];
+    const subject=exam==='oge'?'ОГЭ':'ЕГЭ';
+    for(const num of [...new Set(list.map(t=>numbers[t[0]]))].sort((a,b)=>a-b)){
+      const rows=list.filter(t=>numbers[t[0]]===num);
+      const topics=rows.map(([id,,topic])=>({id,topic,attempts:Number(tried.has(id)),correct:Number(solved.has(id)),done:solved.has(id)}));
+      const attempts=topics.filter(t=>t.attempts).length, correct=topics.filter(t=>t.done).length;
+      const level=correct===topics.length?3:correct?2:attempts?1:0;
+      map.push({exam,subject,num,module:subject,title:correct+' из '+topics.length,topics,attempts,correct,level,status:level===3?'done':attempts?'active':'locked'});
+    }
+  }
+  const badges=[
+    ['⚡','Первый импульс','Решить задачу',solved.size,1],
+    ['✎','Чистовая работа','Сдать ДЗ',data.homework,1],
+    ['◎','Точка опоры','Повторить тему',data.topics,1],
+    ['🔥','На одной волне','Дни подряд',best,3],
+    ['✦','Сила привычки','Сданные ДЗ',data.homework,5],
+    ['🏅','Золотой запас','Завершённые номера',map.filter(n=>n.level===3).length,5]
+  ];
+  return {streak,xp,map,badges,solved:solved.size};
+}
 export async function loadGame(api, studentId) {
-  try { return await api.rpc('game_state', { p_student: studentId }); } catch { return null; }
+  try {
+    const data=await api.rpc('game_state',{p_student:studentId});
+    return data?.events?buildProgress(data):data;
+  }catch{return {unavailable:true}}
 }
 
 // ---------- 🔥 Серия ----------
@@ -25,7 +70,7 @@ function streakCard(s) {
     </div>
     <div class="g-streak-side">
       <span>Рекорд <b>${s.best}</b></span>
-      <span title="Заморозка спасает серию, если пропустить один день">${'🧊'.repeat(s.freezes) || '—'} <small>заморозки</small></span>
+      <span><small>дней</small></span>
     </div>
   </section>`;
 }
@@ -38,17 +83,18 @@ function levelCard(x) {
     <div class="g-level-main">
       <div class="g-level-row"><b>${x.total} XP</b><span class="hint">до уровня ${x.level + 1}: ${x.level_to - x.total} XP</span></div>
       <div class="g-bar"><i style="width:${pct}%"></i></div>
-      <span class="hint">Верная задача +10 · ДЗ +30 · неделя серии +50</span>
+      <span class="hint">Задача +10 · ДЗ +30 · повторение +20 · урок +10</span>
     </div>
   </section>`;
 }
 
 // ---------- 🗺 Дорожная карта: подтемы-«камни» + номер с тремя уровнями (бронза → серебро → золото) ----------
-const W = 360, STEP = 138, STONE = 62, MOD_GAP = 64;
+const W = 360, STEP = 138, STONE = 84, MOD_GAP = 64;
 const MEDAL = ['', 'бронза', 'серебро', 'золото'];
 const MEDAL_ICO = ['', '🥉', '🥈', '🥇'];
 // Прогресс к следующему уровню (0…1) — те же пороги, что в game_state (supabase/039)
 function nextPct(n) {
+  if(n.exam)return n.correct/n.topics.length;
   const t = n.topics || [], td = t.filter((x) => x.done).length;
   const acc = n.accuracy ?? 0, acc20 = n.acc20 ?? 0, a = n.attempts;
   const v = n.level === 0 ? Math.min(a / 5, acc / 60)
@@ -63,23 +109,23 @@ function roadmap(map, subject, linkFor) {
   const focus = goalNode(nodes);
   let y = 16, prevModule = null, k = 0;
   const pts = [], labels = [];
-  const wave = () => 0.5 + 0.27 * Math.sin(k++ * 0.82);
+  const wave = () => 0.5 + 0.20 * Math.sin(k++ * 0.82);
   for (const n of nodes) {
     if (n.module !== prevModule) { if (prevModule) y += MOD_GAP - STONE / 2; labels.push({ y, text: n.module }); y += 80; prevModule = n.module; }
     for (const t of n.topics || []) { pts.push({ stone: true, n, t, x: wave() * W, y }); y += STONE; }
     if (n.topics?.length) y += 16;                                    // большой кружок номера не наезжает на последний камень
     pts.push({ n, x: wave() * W, y }); y += STEP;
   }
-  const H = y - STEP + 70;
+  const H = y - STEP + 92;
   const seg = (a, b) => `M${a.x} ${a.y} C${a.x} ${(a.y + b.y) / 2}, ${b.x} ${(a.y + b.y) / 2}, ${b.x} ${b.y}`;
   const litPt = (p) => (p.stone ? p.t.attempts > 0 : p.n.attempts > 0);
   const paths = pts.slice(1).map((b, i) => `<path d="${seg(pts[i], b)}" class="g-path ${litPt(pts[i]) && litPt(b) ? 'lit' : ''}"/>`).join('');
   const gold = nodes.filter((n) => n.status === 'done').length;
   const stars = nodes.reduce((s, n) => s + (n.level || 0), 0);
-  const exam = 'ОГЭ';
+  const exam = subject;
 
   return h`<section class="card g-map">
-    <div class="g-map-head"><h3>${subject}: путь к ${exam}</h3>
+    <div class="g-map-head"><h3>Путь к ${exam}</h3>
       <span class="g-map-score"><span class="badge info">🥇 ${gold} из ${nodes.length}</span><span class="hint">медалей ${stars} из ${nodes.length * 3}</span></span></div>
     <div class="g-legend"><span><i class="lg m1"></i>бронза</span><span><i class="lg m2"></i>серебро</span><span><i class="lg m3"></i>золото — номер закрыт</span><span><i class="lg stone"></i>подтема</span></div>
     <div class="g-map-body" style="--h:${H}px">
@@ -95,7 +141,7 @@ function stone(p, H, linkFor) {
   const cls = t.done ? 'done' : t.attempts ? 'tried' : 'new';
   return h`<a class="g-stone ${cls} ${p.x > W / 2 ? 'left' : 'right'}" href="${linkFor(n, t.topic)}" style="left:${(p.x / W) * 100}%;top:${(p.y / H) * 100}%"
     title="№ ${n.num} · ${t.topic}${t.attempts ? ` · ${t.correct} из ${t.attempts} верно` : ' · ещё не решал'}">
-    <span class="g-sdot">${t.done ? raw(CHECK) : t.attempts ? h`<b>${Math.min(t.correct, 3)}/3</b>` : ''}</span>
+    <span class="g-sdot">${t.done ? raw(CHECK) : t.attempts ? h`<b>↻</b>` : ''}</span>
     <span class="g-scap">${t.topic}</span>
   </a>`;
 }
@@ -107,7 +153,7 @@ function bigNode(p, H, linkFor, isFocus) {
     title="№ ${n.num} · ${n.title}${n.attempts ? ` · ${n.correct} из ${n.attempts} верно` : ''}">
     <span class="g-dot">
       ${n.attempts && n.status !== 'done' ? raw(`<svg class="g-ring" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${r}"/><circle cx="28" cy="28" r="${r}" style="stroke-dasharray:${c * pct} ${c}"/></svg>`) : ''}
-      ${n.status === 'done' ? raw(CHECK) : n.attempts ? h`<b>${n.num}</b>` : raw(LOCK)}
+      ${n.status === 'done' ? raw(CHECK) : n.exam || n.attempts ? h`<b>${n.num}</b>` : raw(LOCK)}
     </span>
     <span class="g-pips" aria-label="Уровень ${n.level} из 3">${[1, 2, 3].map((i) => h`<i class="${i <= n.level ? 'on' : ''}"></i>`)}</span>
     <span class="g-cap"><b>№ ${n.num}</b>${n.title}${n.stale ? h` · <em>↻ повтори</em>` : n.level ? h` · <em>${MEDAL[n.level]}</em>` : n.accuracy != null ? h` · <em>${n.accuracy}%</em>` : ''}</span>
@@ -186,22 +232,35 @@ function celebrate(state, key) {
 // Полный блок: для ученика (с кнопкой «Забрать»), родителя и преподавателя
 export function gameBlock(state, { canClaim = false, studentId = '', afterGoal = '' } = {}) {
   if (!state) return '';
-  // база ещё без миграции 039 — уровней и подтем нет: считаем «закрыт» золотом, «в работе» бронзой
-  for (const n of state.map) { n.level ??= n.status === 'done' ? 3 : n.attempts >= 5 ? 1 : 0; n.topics ??= []; n.stale ??= false; }
-  const subjects = [...new Set(state.map.map((n) => n.subject))];
-  const linkFor = canClaim ? (n, topic) => `#/trainer/num/${encodeURIComponent(n.subject)}/${n.num}${topic ? '/' + encodeURIComponent(topic) : ''}` : () => '#/trainer';
-  if (canClaim && studentId) setTimeout(() => celebrate(state, `game2:${studentId}`), 400);
+  if(state.unavailable||!state.badges)return h`<section class="card">Не удалось загрузить прогресс. Обновите страницу.</section>`;
+  const linkFor=(n,topic)=>{
+    const task=n.topics.find(t=>t.topic===topic)||n.topics.find(t=>!t.done);
+    return '#/trainer/'+n.exam+'/'+(task?.id||n.num);
+  };
+  if(canClaim&&studentId)setTimeout(()=>celebrate(state,'game174:'+studentId),400);
+  const next=goalNode(state.map);
+  const earned=state.badges.filter(b=>b[3]>=b[4]).length;
   return h`<div class="g-wrap">
     <div class="g-top">${streakCard(state.streak)}${levelCard(state.xp)}</div>
-    ${nextGoal(state.map, linkFor, canClaim)}
-    ${rewards(state.rewards, state.streak.best, canClaim)}
+    ${next?h`<section class="g-goal"><span class="g-goal-ico">🎯</span><div><span class="g-label">Следующая цель · ${next.subject} №${next.num}</span>
+      <b>${next.topics.find(t=>!t.done).topic}</b></div>
+      ${canClaim?h`<a class="btn btn-primary g-goal-btn" href="${linkFor(next)}">Решать →</a>`:''}</section>`:h`<section class="card">Все задания карты решены!</section>`}
+    <section class="g-rewards"><div class="section-head"><h2>Достижения</h2><span>Получено ${earned} из ${state.badges.length}</span></div>
+    <div class="g-reward-grid">${state.badges.map(([icon,name,desc,value,need])=>h`<div class="card g-reward ${value>=need?'open':''}">
+      <span class="g-reward-ico">${icon}</span><b>${name}</b><span class="hint">${desc} · ${value>=need?'✓ Получено':value+' / '+need}</span>
+      <div class="g-bar"><i style="width:${Math.min(100,100*value/need)}%"></i></div></div>`)}</div></section>
     ${afterGoal}
-    ${subjects.map((s) => roadmap(state.map, s, linkFor))}
-
+    <section><h2>Дорожная карта</h2><p class="muted">Решено ${state.solved} из ${tasks.oge.length+tasks.ege.length} задач банка. Бронза за попытку, серебро за часть задач, золото за весь номер.</p>
+    <div class="tl-nav">${['ОГЭ','ЕГЭ'].map((exam,i)=>h`<button class="btn btn-soft" data-exam="${exam}" aria-pressed="${i===0}">${exam}</button>`)}</div>
+    ${['ОГЭ','ЕГЭ'].map((exam,i)=>h`<div data-road="${exam}" ${i?'hidden':''}>${roadmap(state.map,exam,linkFor)}</div>`)}</section>
   </div>`;
 }
 
 export function bindGame(root, ctx, rerender) {
+  $$('[data-exam]',root).forEach(btn=>btn.onclick=()=>{
+    $$('[data-exam]',root).forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+    $$('[data-road]',root).forEach(el=>el.hidden=el.dataset.road!==btn.dataset.exam);
+  });
   $$('[data-claim]', root).forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     try { await ctx.api.rpc('game_claim', { p_reward: b.dataset.claim }); toast(ctx.api.demo ? 'Заявка сохранена в демо' : 'Заявка отправлена преподавателю'); rerender(); }
@@ -211,6 +270,7 @@ export function bindGame(root, ctx, rerender) {
 
 // Для преподавателя: заявки на награды ученика — подтвердить / отметить использованной / отклонить
 export async function tutorClaims(api, studentId, state) {
+  if(state?.badges||state?.unavailable)return "";
   let rows = [];
   try { rows = await api.select('game_claims', { eq: { student_id: studentId }, order: 'created_at', asc: false }); } catch { return ''; }
   if (!rows.length) return '';
@@ -224,6 +284,7 @@ export async function tutorClaims(api, studentId, state) {
 }
 
 export function bindTutorClaims(root, ctx) {
+  bindGame(root,ctx);
   $$('[data-claim-status]', root).forEach((s) => s.addEventListener('change', async () => {
     try { await ctx.api.update('game_claims', s.dataset.claimStatus, { status: s.value }); toast('Статус обновлён'); }
     catch (e) { toast(e.message, 'error'); }

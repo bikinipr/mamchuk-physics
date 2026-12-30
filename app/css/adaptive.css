@@ -57,3 +57,10 @@
 #app .tutor .sidebar .nav {min-width:0;min-height:0;overflow-y:auto}
 #app .tutor .sidebar .nav a {min-width:0;white-space:normal;overflow-wrap:anywhere}
 #app .tutor .sidebar::-webkit-scrollbar,#app .tutor .sidebar .nav::-webkit-scrollbar {display:none}
+
+.g-wrap [data-exam][aria-pressed=true]{background:var(--accent);color:white}
+.g-wrap [data-road][hidden]{display:none}
+.g-wrap .g-goal,.g-wrap .g-map-head{flex-wrap:wrap}
+.g-wrap .g-map-body .g-scap{max-width:min(142px,calc(50cqw - 23px));line-height:1.16}
+.g-wrap .g-top>*{min-width:0}
+@media(max-width:480px){.g-wrap .g-goal-btn{width:100%}.g-wrap .g-reward-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.g-wrap .g-reward{padding:12px;overflow-wrap:anywhere}}

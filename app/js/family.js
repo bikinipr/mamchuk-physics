@@ -8,7 +8,7 @@ import { TUTOR } from './config.js?v=169';
 import { trainerFamily } from './trainer.js?v=202611091430';
 import { mockView, mockProgress, bindMockProgress } from './mock.js?v=202611091430';
 import { mountTelegramBanner } from './telegram.js?v=202611091430';
-import { loadGame, gameBlock, bindGame } from './game.js?v=202611091430';
+import { loadGame, gameBlock, bindGame } from './game.js?v=174';
 import { drillPage, loadDrill, drillBlock } from './drill.js?v=202611091430';
 import { loadDaily, questCard, reviewCard } from './daily.js?v=202611091430';
 import { cardsPage } from './cards.js?v=202611091430';
@@ -174,7 +174,8 @@ async function homework(view, [filter], ctx) {
   list.sort((a,b)=>order.indexOf(a.status.key)-order.indexOf(b.status.key) ||
     (a.sub ? Date.parse(b.task.created_at)-Date.parse(a.task.created_at) : deadline(a.task)-deadline(b.task)));
   mount(view,h`
-    ${pageHero({eyebrow:'Физика',title:'Домашние ',accent:'задания'})}
+    ${pageHero({eyebrow:'Физика',title:'Домашние ',accent:'задания',actions:h`<button class="btn btn-soft" data-refresh-hw>Обновить</button>`})}
+    <p class="muted">Здесь появляются персональные задания. <a class="link" href="#/theory">Открытые темы курса →</a></p>
     <nav class="filters163" aria-label="Статус задания">${filters.map(([key,label])=>h`
       <a href="${key==='all'?'#/homework':'#/homework/'+key}" aria-current="${key===current?'page':'false'}">${label} <b>${matches(key).length}</b></a>`)}</nav>
     ${list.length?h`<div class="tasks163">${list.map(({task,sub,status})=>h`
@@ -184,6 +185,8 @@ async function homework(view, [filter], ctx) {
         <p>${sub?.grade!=null?'Оценка · '+sub.grade:deadline(task)===Infinity?'Без срока':'Срок · '+fmtDT(task.due_at)}</p>
         <strong>${sub?'Подробнее':'Открыть задание'} →</strong>
       </a>`)}</div>`:empty(rows.length?'В этой категории заданий нет':'Преподаватель пока не выдал заданий',I.book)}`);
+  const refresh=view.querySelector('[data-refresh-hw]');
+  if(refresh)refresh.onclick=()=>ctx.refresh();
 }
 
 async function hwDetail(view, [id], ctx) {
