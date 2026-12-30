@@ -1,5 +1,5 @@
 import {media,collections} from './media.js?v=172';
-import {physicsBank} from '../../bank/bank.js?v=174';
+import {physicsBank} from '../../bank/bank.js?v=175';
 import {lesson,isLesson} from './topic.js?v=172';
 import {directory} from './catalog.js';
 import { CONFIG, TUTOR } from './config.js?v=169';
@@ -36,8 +36,8 @@ async function start() {
   try {
     ctx.me = await api.me();
     if(seq!==launch || recovering)return;
-    if(ctx.me?.role==='tutor')({tutorRoutes,tutorNav}=await import('./tutor.js?v=174'));
-    else if(ctx.me)({familyRoutes,familyNav}=await import('./family.js?v=174'));
+    if(ctx.me?.role==='tutor')({tutorRoutes,tutorNav}=await import('./tutor.js?v=175'));
+    else if(ctx.me)({familyRoutes,familyNav}=await import('./family.js?v=175'));
     if(seq!==launch || recovering)return;
   } catch (e) {
     return mount(root, h`<div class="center-screen"><div class="card auth-card"><h1>Ошибка подключения</h1><p class="muted">${e.message}</p>
@@ -197,7 +197,7 @@ async function logout() { ++launch; await api.signOut(); ctx.me = null; location
 const isTutor = () => ctx.me.role === 'tutor';
 
 function renderShell() {
-  const nav = isTutor() ? tutorNav.filter(item => !["groups"].includes(item.path)) : familyNav(ctx.me.role);
+  const nav = isTutor() ? tutorNav : familyNav(ctx.me.role);
   const roleName = { tutor: 'Преподаватель', student: 'Ученик', parent: 'Родитель' }[ctx.me.role];
   const childPicker = !isTutor() && ctx.students.length > 1 ? h`
     <label class="child-pick"><span class="sr">Ребёнок</span><select class="child-select">
@@ -288,7 +288,7 @@ export async function route() {
   const view = $('#view');
   if (!view) return;
   const [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
-  const routes = { ...Object.fromEntries(Object.entries(isTutor() ? tutorRoutes : familyRoutes).filter(([key]) => !["groups"].includes(key))), settings: settingsView };
+  const routes = { ...(isTutor() ? tutorRoutes : familyRoutes), settings: settingsView };
   const catalogs = isTutor() || ctx.me.role==='student';
   const drillBank = name==='trainer' && (!params[0] || ['oge','ege'].includes(params[0]));
   const inBank = drillBank || name==='trainer' && (params[0]==='numbers'||/^\d/.test(params[0]));

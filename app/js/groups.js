@@ -1,7 +1,7 @@
 import {h,mount,toast,pageHero} from './ui.js?v=202611091430';
 export async function groups(view,[cid,gid],ctx){
  const {api,me}=ctx;
- if(me.role!=='tutor'||!api.demo)return;
+ if(me.role!=='tutor')return;
  const courses=await api.select('courses');
  const c=courses.find(x=>x.id===cid)||courses[0];
  if(!c)return mount(view,h`<a href="#/courses">Сначала создайте курс →</a>`);
@@ -21,13 +21,13 @@ export async function groups(view,[cid,gid],ctx){
  <p class="hint">Снимите отметку, чтобы вывести ученика из группы. Ученик останется на курсе.</p>
  <h3>Доступ к темам</h3><p class="hint">Личные настройки важнее групповых. При конфликте групп действует запрет.</p>
  <div>${mods.map(m=>{const r=g&&rules.find(x=>x.group_id===g.id&&x.module_id===m.id);const all=rules.find(x=>!x.group_id&&!x.student_id&&x.module_id===m.id);return h`<label class="member7">${m.title}<select name="m-${m.id}"><option value="inherit">По курсу · ${all?.allowed?'открыто':'закрыто'}</option><option value="open" ${r?.allowed?'selected':''}>Открыть</option><option value="close" ${r?.allowed===false?'selected':''}>Закрыть</option></select></label>`})}</div>
- <button class="btn btn-primary">${g?'Сохранить изменения':'Создать группу'}</button><p class="hint">Демо · Состав и права сбросятся при перезагрузке.</p></form></div>`);
+ <button class="btn btn-primary">${g?'Сохранить изменения':'Создать группу'}</button><p class="hint">Изменения действуют после сохранения.</p></form></div>`);
  const form=view.querySelector('form');
  form.onchange=()=>form.querySelector('[data-count]').textContent=new FormData(form).getAll('student').length;
- form.onsubmit=e=>{
+ form.onsubmit=async e=>{
  e.preventDefault();const f=new FormData(form);
  try{
- const id=api.editDemoGroup(course_id,g?.id,f.get('title').trim(),f.getAll('student'),mods.map(m=>[m.id,f.get('m-'+m.id)]));
+ const id=await api.rpc("save_physics_group",{cid:course_id,gid:g?.id||null,label:f.get("title").trim(),roster:f.getAll("student"),rules:Object.fromEntries(mods.map(m=>[m.id,f.get("m-"+m.id)]))});
  toast('Группа сохранена');const path='#/groups/'+course_id+'/'+id;
  if(location.hash===path)ctx.refresh();else location.hash=path;
  }catch(err){toast(err.message,'error')}

@@ -611,7 +611,7 @@ export async function trainerTutor(view, params, ctx) {
   const TABS = [['bank', 'Банк задач'], ['sets', 'Варианты'], ['results', 'Результаты учеников']];
   mount(view, h`
     ${pageHero({ eyebrow: 'ОГЭ · ЕГЭ', title: 'Банк задач и ', accent: 'варианты', sub: 'Краткие ответы проверяются автоматически, развёрнутые — в разделе «Проверка».' })}
-    <nav class="tabs">${TABS.map(([t, l]) => h`<a href="#/trainer${t === 'bank' ? '' : '/' + t}" class="${t === tab ? 'on' : ''}">${l}</a>`)}</nav>
+    <nav class="tabs">${TABS.map(([t, l]) => h`<a href="#/trainer/${t}" class="${t === tab ? 'on' : ''}">${l}</a>`)}</nav>
     <div id="tab-body">${h`<div class="loading-block"><span class="spin"></span></div>`}</div>`);
   if (tab === 'sets') return tutorSets(view, ctx);
   if (tab === 'results') return tutorResults(view, ctx, arg);

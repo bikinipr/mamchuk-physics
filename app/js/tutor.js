@@ -8,9 +8,9 @@ import {
   libraryPage, uploadForStudent, attachItems, pickFromLibrary, libraryField, libraryFieldHtml, openFile,
 } from './library.js?v=202611091430';
 import { backupOverdue, lastBackup, bindBackup } from './backup.js?v=202611091430';
-import { trainerTutor, trainerReviewBlock } from './trainer.js?v=202611091430';
+import { trainerTutor, trainerReviewBlock } from './trainer.js?v=175';
 import { mountTelegramBanner, linksFor } from './telegram.js?v=202611091430';
-import { loadGame, gameBlock, tutorClaims, bindTutorClaims } from './game.js?v=174';
+import { loadGame, gameBlock, tutorClaims, bindTutorClaims } from './game.js?v=175';
 import { loadDrill, drillBlock } from './drill.js?v=202611091430';
 import { mockProgress, mockTutorView, bindMockProgress } from './mock.js?v=202611091430';
 import { cardsPage } from './cards.js?v=202611091430';
@@ -20,7 +20,7 @@ import { leadsPage } from './leads.js?v=202611091430';
 
 import {courseAdmin} from './courses.js?v=40';
 import {studio} from './landing.js?v=171';
-import {groups} from './groups.js';
+import {groups} from './groups.js?v=175';
 export const tutorNav = [
 
   { path: '', label: 'Главная', icon: I.home },

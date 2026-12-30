@@ -17,6 +17,8 @@ export function buildProgress(data){
     tried.add(id);
     if(ok){ solved.add(id); days.add(day(date)); }
   }
+  const {bank=0,drill=0}=data.practice||{};
+  for(const date of data.practice?.days||[]) days.add(day(date));
   let best=0,run=0,last=-Infinity;
   for(const d of [...days].sort((a,b)=>a-b)){
     run=d===last+1?run+1:1;
@@ -24,7 +26,7 @@ export function buildProgress(data){
   }
   const today=day(data.today);
   const streak={current:today-last<=1?run:0,best,done_today:last===today};
-  const total=solved.size*10+data.homework*30+data.topics*20+data.lessons*10;
+  const total=bank*10+drill+solved.size*10+data.homework*30+data.topics*20+data.lessons*10;
   const level=1+Math.floor(total/100);
   const xp={total,level,level_from:(level-1)*100,level_to:level*100};
   const map=[];
@@ -40,18 +42,19 @@ export function buildProgress(data){
     }
   }
   const badges=[
-    ['⚡','Первый импульс','Решить задачу',solved.size,1],
+    ['⚡','Первый импульс','Решить задачу',bank+solved.size,1],
     ['✎','Чистовая работа','Сдать ДЗ',data.homework,1],
     ['◎','Точка опоры','Повторить тему',data.topics,1],
     ['🔥','На одной волне','Дни подряд',best,3],
     ['✦','Сила привычки','Сданные ДЗ',data.homework,5],
     ['🏅','Золотой запас','Завершённые номера',map.filter(n=>n.level===3).length,5]
   ];
-  return {streak,xp,map,badges,solved:solved.size};
+  return {streak,xp,map,badges,bank,drill,solved:solved.size};
 }
 export async function loadGame(api, studentId) {
   try {
-    const data=await api.rpc('game_state',{p_student:studentId});
+    const [data,practice]=await Promise.all([api.rpc("game_state",{p_student:studentId}),api.rpc("practice_summary",{sid:studentId}).catch(()=>null)]);
+    if(data)data.practice=practice;
     return data?.events?buildProgress(data):data;
   }catch{return {unavailable:true}}
 }
@@ -242,6 +245,7 @@ export function gameBlock(state, { canClaim = false, studentId = '', afterGoal =
   const earned=state.badges.filter(b=>b[3]>=b[4]).length;
   return h`<div class="g-wrap">
     <div class="g-top">${streakCard(state.streak)}${levelCard(state.xp)}</div>
+    <section class="card">Решено в тренажёре ОГЭ · ${state.bank}　 Разминка · +${state.drill} XP</section>
     ${next?h`<section class="g-goal"><span class="g-goal-ico">🎯</span><div><span class="g-label">Следующая цель · ${next.subject} №${next.num}</span>
       <b>${next.topics.find(t=>!t.done).topic}</b></div>
       ${canClaim?h`<a class="btn btn-primary g-goal-btn" href="${linkFor(next)}">Решать →</a>`:''}</section>`:h`<section class="card">Все задания карты решены!</section>`}

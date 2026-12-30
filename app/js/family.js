@@ -5,10 +5,10 @@ import {
   pageHero, authorBar,
 } from './ui.js?v=202611091430';
 import { TUTOR } from './config.js?v=169';
-import { trainerFamily } from './trainer.js?v=202611091430';
+import { trainerFamily } from './trainer.js?v=175';
 import { mockView, mockProgress, bindMockProgress } from './mock.js?v=202611091430';
 import { mountTelegramBanner } from './telegram.js?v=202611091430';
-import { loadGame, gameBlock, bindGame } from './game.js?v=174';
+import { loadGame, gameBlock, bindGame } from './game.js?v=175';
 import { drillPage, loadDrill, drillBlock } from './drill.js?v=202611091430';
 import { loadDaily, questCard, reviewCard } from './daily.js?v=202611091430';
 import { cardsPage } from './cards.js?v=202611091430';
